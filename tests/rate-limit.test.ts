@@ -80,6 +80,18 @@ describe('rate-limit / PRO plan', () => {
     const over = await enforceRateLimit({ session, redis });
     expect(over.allowed).toBe(false);
   });
+
+  it('does not apply the GET multiplier to PRO requests', async () => {
+    const redis = fakeRedis();
+    const session: Session = { ...FREE_SESSION, plan: 'PRO' };
+    const limit = PLAN_CONFIGS.PRO.apiRequestsPerMinute;
+    redis.count = limit - 1;
+    const onLimit = await enforceRateLimit({ session, redis, method: 'GET' });
+    expect(onLimit.allowed).toBe(true);
+    expect(onLimit.remaining).toBe(0);
+    const over = await enforceRateLimit({ session, redis, method: 'GET' });
+    expect(over.allowed).toBe(false);
+  });
 });
 
 describe('rate-limit / ENTERPRISE plan', () => {
@@ -96,6 +108,38 @@ describe('rate-limit / ENTERPRISE plan', () => {
     expect(onLimit.allowed).toBe(true);
     expect(onLimit.remaining).toBe(0);
     const over = await enforceRateLimit({ session, redis });
+    expect(over.allowed).toBe(false);
+  });
+
+  it('applies a 10x multiplier to ENTERPRISE read-only GET requests', async () => {
+    const redis = fakeRedis();
+    const session: Session = {
+      ...FREE_SESSION,
+      plan: 'ENTERPRISE',
+      scopes: ['api:read', 'api:write', 'admin:billing'],
+    };
+    const limit = PLAN_CONFIGS.ENTERPRISE.apiRequestsPerMinute * 10;
+    redis.count = limit - 1;
+    const onLimit = await enforceRateLimit({ session, redis, method: 'GET' });
+    expect(onLimit.allowed).toBe(true);
+    expect(onLimit.remaining).toBe(0);
+    const over = await enforceRateLimit({ session, redis, method: 'GET' });
+    expect(over.allowed).toBe(false);
+  });
+
+  it('does not apply the GET multiplier to ENTERPRISE write requests', async () => {
+    const redis = fakeRedis();
+    const session: Session = {
+      ...FREE_SESSION,
+      plan: 'ENTERPRISE',
+      scopes: ['api:read', 'api:write', 'admin:billing'],
+    };
+    const limit = PLAN_CONFIGS.ENTERPRISE.apiRequestsPerMinute;
+    redis.count = limit - 1;
+    const onLimit = await enforceRateLimit({ session, redis, method: 'POST' });
+    expect(onLimit.allowed).toBe(true);
+    expect(onLimit.remaining).toBe(0);
+    const over = await enforceRateLimit({ session, redis, method: 'POST' });
     expect(over.allowed).toBe(false);
   });
 });

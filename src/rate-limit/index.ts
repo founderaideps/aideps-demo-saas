@@ -19,6 +19,7 @@ import {
 export interface RateLimitInput {
   session: Session;
   redis: RedisClient;
+  method?: string;
   // Future: `method?: string`. Once the ENTERPRISE GET multiplier ships,
   // the request method will plumb through to `getRequestLimit` via the
   // LimitContext. See AGENTS.md.
@@ -32,7 +33,7 @@ export interface RateLimitInput {
 export async function enforceRateLimit(
   input: RateLimitInput,
 ): Promise<RateLimitDecision> {
-  const limit = getRequestLimit({ plan: input.session.plan });
+  const limit = getRequestLimit({ plan: input.session.plan, method: input.method });
   const key = rateLimitKey(input.session);
   return checkLimit(input.redis, key, limit);
 }

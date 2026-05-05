@@ -16,6 +16,8 @@ import { PLAN_CONFIGS } from '../billing/plans';
 export interface LimitContext {
   /** The customer's plan. Drives the base per-minute budget. */
   plan: Plan;
+  /** HTTP method for this request. GET is treated as read-only. */
+  method?: string;
 
   // Future extension point — once the ENTERPRISE GET multiplier ships, this
   // interface should also carry the request method so `getRequestLimit` can
@@ -31,6 +33,12 @@ export interface LimitContext {
  * The current implementation ignores the HTTP method entirely. Every
  * request — read or write — counts against the same budget.
  */
+const ENTERPRISE_READ_ONLY_MULTIPLIER = 10;
+
 export function getRequestLimit(ctx: LimitContext): number {
-  return PLAN_CONFIGS[ctx.plan].apiRequestsPerMinute;
+  const baseLimit = PLAN_CONFIGS[ctx.plan].apiRequestsPerMinute;
+  if (ctx.plan === 'ENTERPRISE' && ctx.method?.toUpperCase() === 'GET') {
+    return baseLimit * ENTERPRISE_READ_ONLY_MULTIPLIER;
+  }
+  return baseLimit;
 }
